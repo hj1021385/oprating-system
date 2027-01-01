@@ -1,8 +1,10 @@
 public class Worker implements Runnable {
+    private final int workerId;
     private final RequestBuffer buffer;
     private final HttpHandler handler;
 
-    public Worker(RequestBuffer buffer, HttpHandler handler) {
+    public Worker(int workerId, RequestBuffer buffer, HttpHandler handler) {
+        this.workerId = workerId;
         this.buffer = buffer;
         this.handler = handler;
     }
@@ -17,7 +19,7 @@ public class Worker implements Runnable {
                 Thread.currentThread().interrupt();
                 return;
             }
-            handler.handle(request.socket);
+            handler.handle(request, workerId);
         }
     }
 }

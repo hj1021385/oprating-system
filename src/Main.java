@@ -13,11 +13,13 @@ public class Main {
             return;
         }
 
-        RequestBuffer buffer = new RequestBuffer(config.bufferSize);
-        HttpHandler handler = new HttpHandler(config.baseDir);
+        RequestBuffer buffer = new RequestBuffer(config.bufferSize, config.policy);
+        FileCache cache = new FileCache(config.cacheKb);
+        Stats stats = new Stats(config.threads);
+        HttpHandler handler = new HttpHandler(config.baseDir, buffer, cache, stats);
 
         for (int i = 0; i < config.threads; i++) {
-            Thread worker = new Thread(new Worker(buffer, handler), "worker-" + i);
+            Thread worker = new Thread(new Worker(i, buffer, handler), "worker-" + i);
             worker.start();
         }
 
@@ -25,8 +27,20 @@ public class Main {
             System.out.println("Server listening on port " + config.port);
             while (true) {
                 Socket client = serverSocket.accept();
+                Request request;
                 try {
-                    buffer.put(new Request(client));
+                    client.setSoTimeout(5000);
+                    request = handler.readRequest(client);
+                } catch (IOException e) {
+                    closeQuietly(client);
+                    continue;
+                }
+                if (request == null) {
+                    closeQuietly(client);
+                    continue;
+                }
+                try {
+                    buffer.put(request);
                 } catch (InterruptedException e) {
                     closeQuietly(client);
                     Thread.currentThread().interrupt();
